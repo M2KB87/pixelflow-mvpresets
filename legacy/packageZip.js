@@ -1,22 +1,23 @@
-// Builds a shareable zip in dist/ for Mac and Windows.
+// Builds the OLD no-install zip (needs Node.js on the computer) in dist/.
+// The desktop app is built with `npm run dist` instead.
 // Only files on the INCLUDE list go in, so .env, presets, settings, logs,
 // samples (serial number, token) and the PixelFlow manual never ship.
 //
-// Run: node tools/package.js
+// Run: npm run package:legacy
 
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const NAME = 'mvr-presets';
+const NAME = 'mvr-presets-node';
 const INCLUDE = [
-  'README.md',
+  'legacy/README.md',
+  'legacy/.env.example',
+  'legacy/start.command',
+  'legacy/start.bat',
   'package.json',
-  '.env.example',
   'server.js',
-  'start.command',
-  'start.bat',
   'src',
   'public',
   'tools/probeMvr.js',
@@ -37,7 +38,7 @@ for (const rel of INCLUDE) {
   if (!fs.existsSync(src)) throw new Error(`Missing ${rel}`);
   fs.cpSync(src, path.join(stageDir, rel), { recursive: true });
 }
-fs.chmodSync(path.join(stageDir, 'start.command'), 0o755);
+fs.chmodSync(path.join(stageDir, 'legacy', 'start.command'), 0o755);
 
 // zip keeps the executable bit on start.command so it double-clicks on a Mac.
 execFileSync('zip', ['-r', '-X', '-q', zipPath, NAME], { cwd: distDir });
