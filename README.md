@@ -81,3 +81,9 @@ Tips:
 - `data/presets.json`: your presets. Copy this file to back them up or move them to another computer.
 - `data/settings.json`: the processor IP.
 - To use a different port than 3000, edit `PORT=` in the `.env` file.
+
+## Support
+
+MVR Presets is free. If it helps your shows, you can buy me a coffee:
+
+<a href="https://buymeacoffee.com/m2kb87"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="40"></a>
