@@ -6,38 +6,38 @@ Tested on a P80 with firmware V1.3.0.
 
 ---
 
-## 1. Install (once)
+## 1. Install
 
-1. Install **Node.js**: go to https://nodejs.org, download the **LTS** version and run the installer with the default options.
-2. Unzip this folder somewhere you'll keep it (Documents is fine).
+Download the latest version from the **[Releases page](https://github.com/m2kb87/pixelflow-mvpresets/releases/latest)**:
+
+- **Mac:** `MVR-Presets-…-mac-universal.dmg`. Open it and drag **MVR Presets** into **Applications**. (Works on Intel and Apple Silicon Macs.)
+- **Windows:** `MVR-Presets-…-win-x64.exe`. Run it; it installs and opens the app.
+
+Nothing else to install.
+
+### First launch
+
+The app isn't signed with a paid Apple / Microsoft certificate, so the first time your computer will warn you:
+
+- **Mac:** it says Apple could not verify "MVR Presets". Click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to "MVR Presets", and confirm. You only do this once.
+- **Windows:** "Windows protected your PC" → click **More info → Run anyway**. If Windows Firewall asks, click **Allow** (this lets an iPad or Companion reach the app).
 
 ## 2. Start the app
 
-**Mac:** double-click **`start.command`**.
-The first time, macOS may say it can't be opened. If it does, **right-click → Open → Open**. You only have to do this once.
+Open **MVR Presets** like any other app. The window shows the presets page.
 
-**Windows:** double-click **`start.bat`**.
-The first time, Windows may show "Windows protected your PC". If it does, click **More info → Run anyway**. If Windows Firewall asks, click **Allow** (this lets an iPad or Companion reach the app).
+**Leave the app open** while you use Companion buttons or the iPad. Closing the window quits the app.
 
-A window opens showing something like:
+Old version still running? Close its Terminal / command window first: both use port 3000.
 
-```
-PixelFlow MVR Presets is running.
-  On this Mac:     http://localhost:3000
-  From iPad/LAN:   http://10.0.0.237:3000
-```
+## 3. Connect to the processor
 
-**Leave that window open** while you use the app. Close it to stop the app.
-
-## 3. Open the page and connect
-
-1. On the same computer, open **http://localhost:3000** in your browser.
-2. Click **Processor…** (top right), type the P80's IP address and click **Save & connect**.
-3. The dot at the top turns **green** when connected. The IP is remembered next time.
+1. Click **Processor…** (top right), type the P80's IP address and click **Save & connect**.
+2. The dot at the top turns **green** when connected. The IP is remembered next time.
 
 **At a new venue**, just change the IP in **Processor…**.
 
-**From an iPad:** open the "From iPad/LAN" address shown in the window. On a Mac you can also use the computer's name, which doesn't change between networks: `http://<computer-name>.local:3000`. To find the name, look in **System Settings → General → Sharing**, at the bottom.
+**From an iPad:** in the app choose **File → Copy Address (for iPad / Companion)**, pick the address on the show network and open it on the iPad. On a Mac you can also use the computer's name, which doesn't change between networks: `http://<computer-name>.local:3000`. To find the name, look in **System Settings → General → Sharing**, at the bottom.
 
 ## 4. Make presets
 
@@ -71,16 +71,40 @@ Tips:
 | Problem | Fix |
 |---|---|
 | Red dot / "Can't reach processor" | Check the IP in **Processor…**, and that this computer is on the P80's network. |
-| "Port 3000 is already in use" | The app is already running in another window. Use that one, or close it and start again. |
-| "Node.js is not installed" | Install the LTS version from https://nodejs.org. |
-| iPad can't open the page | Use the "From iPad/LAN" address, make sure the iPad is on the same network, and (Windows) allow the app through the firewall. |
+| "Port 3000 is already in use" | The old version (Terminal / command window) is still running. Close it and open the app again. |
+| Companion button does nothing | The app has to be open. Check it's running and the address in the button matches **File → Copy Address**. |
+| iPad can't open the page | Use an address from **File → Copy Address**, make sure the iPad is on the same network, and (Windows) allow the app through the firewall. |
 | A box was skipped | The message says why: usually the source is on the other MVR, or there was no free source to create that box. |
 
 ## Where things are saved
 
-- `data/presets.json`: your presets. Copy this file to back them up or move them to another computer.
-- `data/settings.json`: the processor IP.
-- To use a different port than 3000, edit `PORT=` in the `.env` file.
+Your presets and processor IP are kept outside the app, so updating the app keeps them. **File → Show Presets Folder** opens it:
+
+- Mac: `~/Library/Application Support/MVR Presets`
+- Windows: `%APPDATA%\MVR Presets`
+
+In that folder:
+- `presets.json`: your presets. Copy this file to back them up or move them to another computer (then use **File → Import Presets…**).
+- `settings.json`: the processor IP.
+- To use a port other than 3000, create `app.json` there containing `{ "port": 3001 }` and restart the app.
+
+**Coming from the old version (1.x)?** Choose **File → Import Presets…** and pick `presets.json` from the old folder's `data` folder.
+
+## Old version (Node.js)
+
+The original "double-click start.command / start.bat" version still works. See [legacy/README.md](legacy/README.md).
+
+## For developers
+
+```
+npm install
+npm run app        # run the desktop app from source
+npm start          # run just the server (no window)
+npm test
+npm run dist       # build the installer for this computer into dist/app
+```
+
+Releases: bump `version` in package.json, commit, then push a tag (`git tag v2.0.0 && git push origin v2.0.0`). GitHub Actions builds the Mac and Windows installers and attaches them to a release.
 
 ## Support
 

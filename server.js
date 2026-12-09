@@ -1,5 +1,6 @@
 // PixelFlow MVR Presets: local web server.
-// Start with:  npm start
+// The desktop app (electron/main.js) calls startServer(). It can also run on
+// its own with plain Node:  node server.js  (see legacy/README.md).
 
 const http = require('http');
 const fs = require('fs');
@@ -14,21 +15,29 @@ const { createPresetStore } = require('./src/presetStore');
 const { createSettingsStore } = require('./src/settingsStore');
 const { buildPreset, captureDraft, presetToDraft } = require('./src/presetBuilder');
 
-const PORT = Number(process.env.PORT || 3000);
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const SAMPLES_DIR = path.join(__dirname, 'samples');
 
-const store = createPresetStore(path.join(DATA_DIR, 'presets.json'));
-const settings = createSettingsStore(path.join(DATA_DIR, 'settings.json'), {
-  ip: (process.env.PIXELHUE_IP || '').trim(),
-  port: Number(process.env.PIXELHUE_PORT || 8088),
-});
+function lanAddresses() {
+  return Object.values(os.networkInterfaces())
+    .flat()
+    .filter((a) => a && a.family === 'IPv4' && !a.internal)
+    .map((a) => a.address);
+}
 
-// ---- processor connection (swappable when the IP changes from the web page)
-let client = null;
-function connectTo({ ip, port }) {
-  client = ip ? createPixelhueClient({ ip, port }) : createSampleClient({ samplesDir: SAMPLES_DIR });
+// Starts the server. Resolves with { port, server } once it is listening;
+// rejects with err.code 'EADDRINUSE' if the port is taken.
+function startServer({ port: PORT = Number(process.env.PORT || 3000), dataDir: DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data') } = {}) {
+  const store = createPresetStore(path.join(DATA_DIR, 'presets.json'));
+  const settings = createSettingsStore(path.join(DATA_DIR, 'settings.json'), {
+    ip: (process.env.PIXELHUE_IP || '').trim(),
+    port: Number(process.env.PIXELHUE_PORT || 8088),
+  });
+
+  // ---- processor connection (swappable when the IP changes from the web page)
+  let client = null;
+  function connectTo({ ip, port }) {
+    client = ip ? createPixelhueClient({ ip, port }) : createSampleClient({ samplesDir: SAMPLES_DIR });
 }
 connectTo(settings.read());
 
@@ -86,13 +95,6 @@ function serveStatic(req, res) {
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   });
-}
-
-function lanAddresses() {
-  return Object.values(os.networkInterfaces())
-    .flat()
-    .filter((a) => a && a.family === 'IPv4' && !a.internal)
-    .map((a) => a.address);
 }
 
 // The address Companion should call: the Mac's IP on the same network as the processor.
@@ -190,30 +192,48 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error('');
-    console.error(`Port ${PORT} is already in use. The app (or something else) is probably already running.`);
-    console.error(`  To find it:   lsof -nP -iTCP:${PORT} -sTCP:LISTEN`);
-    console.error('  To stop it:   kill <the number under PID>');
-    console.error('  Or close the other Terminal window running the app, then run npm start again.');
-    console.error('');
-    process.exit(1);
-  }
-  throw err;
+return new Promise((resolve, reject) => {
+  server.once('error', reject);
+  server.listen(PORT, () => {
+    server.off('error', reject);
+    resolve({ port: PORT, server, settings, client: () => client });
+  });
 });
+}
 
-server.listen(PORT, () => {
-  const { ip, port } = settings.read();
-  console.log('');
-  console.log('PixelFlow MVR Presets is running.');
-  console.log(`  On this Mac:     http://localhost:${PORT}`);
-  for (const addr of lanAddresses()) console.log(`  From iPad/LAN:   http://${addr}:${PORT}`);
-  console.log(
-    ip
-      ? `  Processor:       ${ip}:${port}`
-      : `  Processor:       none set yet. Open the page and click "Processor…"${client.available ? ' (showing sample files for now)' : ''}`
+// The addresses to show people: this computer, then the LAN ones for iPad/Companion.
+function describeAddresses(port) {
+  return { local: `http://localhost:${port}`, lan: lanAddresses().map((a) => `http://${a}:${port}`) };
+}
+
+module.exports = { startServer, describeAddresses, lanAddresses };
+
+// Plain Node: node server.js
+if (require.main === module) {
+  startServer().then(
+    ({ port, settings, client }) => {
+      const { ip, port: pxPort } = settings.read();
+      const where = describeAddresses(port);
+      console.log('');
+      console.log('PixelFlow MVR Presets is running.');
+      console.log(`  On this computer: ${where.local}`);
+      for (const url of where.lan) console.log(`  From iPad/LAN:    ${url}`);
+      console.log(
+        ip
+          ? `  Processor:        ${ip}:${pxPort}`
+          : `  Processor:        none set yet. Open the page and click "Processor…"${client().available ? ' (showing sample files for now)' : ''}`
+      );
+      console.log('  Stop it with Ctrl+C.');
+      console.log('');
+    },
+    (err) => {
+      if (err.code !== 'EADDRINUSE') throw err;
+      const port = Number(process.env.PORT || 3000);
+      console.error('');
+      console.error(`Port ${port} is already in use. The app (or something else) is probably already running.`);
+      console.error('Close the other window running it (or quit the MVR Presets desktop app), then start again.');
+      console.error('');
+      process.exit(1);
+    }
   );
-  console.log('  Stop it with Ctrl+C.');
-  console.log('');
-});
+}
